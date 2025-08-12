@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Barcode Generator & Mockup</title>
+ <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <button id="toggleTheme">Toggle Mode Gelap/Terang</button>
+
+    <h1>BARCODE GENERATOR</h1>
+
+    <form id="imeiForm">
+        <textarea id="imei1" placeholder="Masukkan daftar IMEI 1 (1 baris 1 kode)"></textarea><br />
+        <textarea id="imei2" placeholder="Masukkan daftar IMEI 2 (1 baris 1 kode) — bisa dikosongkan"></textarea><br />
+        <button type="submit">Tampilkan Semua Barcode</button>
+    </form>
+
+    <div class="mockup-container" id="mockupContainer"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<script>
+    const toggleBtn = document.getElementById('toggleTheme');
+    const body = document.body;
+
+    toggleBtn.addEventListener('click', () => {
+        body.classList.toggle('dark');
+    });
+
+    // Update jam realtime di status bar
+    function updateTime() {
+        const now = new Date();
+        const hours = now.getHours().toString().padStart(2, '0');
+        const minutes = now.getMinutes().toString().padStart(2, '0');
+        const timeString = `${hours}:${minutes}`;
+        document.querySelectorAll('.status-left').forEach(el => {
+            el.textContent = timeString;
+        });
+    }
+
+    updateTime();
+    setInterval(updateTime, 1000);
+
+    const form = document.getElementById('imeiForm');
+    const container = document.getElementById('mockupContainer');
+    const imei1Input = document.getElementById('imei1');
+    const imei2Input = document.getElementById('imei2');
+
+    function scaleCanvas(canvas, width, height, scale = 3) {
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    }
+
+    form.addEventListener('submit', e => {
+        e.preventDefault();
+        container.innerHTML = '';
+
+        const imei1Lines = imei1Input.value.trim().split('\n').filter(l => l.trim());
+        const imei2Lines = imei2Input.value.trim().split('\n').filter(l => l.trim());
+
+        if (imei1Lines.length === 0) {
+            alert('Mohon isi daftar IMEI 1 minimal satu baris ya!');
+            return;
+        }
+
+        if (imei2Lines.length === 0) {
+            for (let i = 0; i < imei1Lines.length; i++) {
+                imei2Lines.push('');
+            }
+        }
+
+        if (imei1Lines.length !== imei2Lines.length) {
+            alert('Jumlah baris IMEI 1 dan IMEI 2 harus sama ya sayang.');
+            return;
+        }
+
+        const maxRows = 10;
+        if (imei1Lines.length > maxRows) {
+            alert(`Maksimal hanya ${maxRows} baris yang bisa diproses.`);
+            return;
+        }
+
+        imei1Lines.forEach((imei1, idx) => {
+            const imei2 = imei2Lines[idx];
+            const hasImei2 = imei2.trim() !== '';
+
+            const meid = hasImei2 ? imei1.substring(0, 14) : '';
+
+            const div = document.createElement('div');
+            div.className = 'iphone';
+
+            div.innerHTML = `
+          <div class="status-bar">
+            <div class="status-left">--:--</div>
+            <div class="status-right">
+              <img src="statusbar.png" alt="WiFi dan Baterai">
+            </div>
+          </div>
+          <div class="divider"></div>
+
+          <a href="#" class="top-link">Batalkan</a> <br><br><br>
+
+          <h2 class="mockup-title">Info Perangkat</h2>
+
+          <div class="block">
+            <div class="label">IMEI 1: ${imei1}</div>
+            <canvas id="bc1-${idx}" class="barcode-canvas"></canvas>
+          </div>
+          ${hasImei2 ? `
+          <div class="block">
+            <div class="label">IMEI 2: ${imei2}</div>
+            <canvas id="bc2-${idx}" class="barcode-canvas"></canvas>
+          </div>` : ''}
+          ${hasImei2 ? `
+          <div class="block">
+            <div class="label">MEID: ${meid}</div>
+            <canvas id="bc3-${idx}" class="barcode-canvas" style="width: 200px; height: 70px;"></canvas>
+          </div>` : ''}
+
+          <div class="home-indicator"></div>
+        `;
+
+            container.appendChild(div);
+
+            // Generate barcode lalu ubah canvas jadi gambar agar bisa disimpan tekan lama
+            const canvas1 = document.getElementById(`bc1-${idx}`);
+            scaleCanvas(canvas1, 280, 100, 3);
+            JsBarcode(canvas1, imei1, {
+                format: 'CODE128',
+                width: 2,
+                height: 100,
+                displayValue: false,
+                margin: 10
+            });
+            const img1 = document.createElement('img');
+            img1.src = canvas1.toDataURL("image/png");
+            img1.style.width = canvas1.style.width;
+            img1.style.height = canvas1.style.height;
+            img1.style.borderRadius = "6px";
+            canvas1.parentNode.replaceChild(img1, canvas1);
+
+            if (hasImei2) {
+                const canvas2 = document.getElementById(`bc2-${idx}`);
+                scaleCanvas(canvas2, 280, 100, 3);
+                JsBarcode(canvas2, imei2, {
+                    format: 'CODE128',
+                    width: 2,
+                    height: 100,
+                    displayValue: false,
+                    margin: 10
+                });
+                const img2 = document.createElement('img');
+                img2.src = canvas2.toDataURL("image/png");
+                img2.style.width = canvas2.style.width;
+                img2.style.height = canvas2.style.height;
+                img2.style.borderRadius = "6px";
+                canvas2.parentNode.replaceChild(img2, canvas2);
+
+                const canvas3 = document.getElementById(`bc3-${idx}`);
+                scaleCanvas(canvas3, 230, 70, 3);
+                JsBarcode(canvas3, meid, {
+                    format: 'CODE128',
+                    width: 1.5,
+                    height: 70,
+                    displayValue: false,
+                    margin: 10
+                });
+                const img3 = document.createElement('img');
+                img3.src = canvas3.toDataURL("image/png");
+                img3.style.width = canvas3.style.width;
+                img3.style.height = canvas3.style.height;
+                img3.style.borderRadius = "6px";
+                canvas3.parentNode.replaceChild(img3, canvas3);
+            }
+        });
+    });
+
+    // Event simpan gambar mockup saat klik kanan / tekan lama
+    container.addEventListener('contextmenu', async (e) => {
+        e.preventDefault();
+
+        let target = e.target;
+        while (target && !target.classList.contains('iphone')) {
+            target = target.parentElement;
+        }
+        if (!target) return;
+
+        try {
+            const canvas = await html2canvas(target, { scale: 3 });
+            const dataURL = canvas.toDataURL('image/png');
+
+            const link = document.createElement('a');
+            link.href = dataURL;
+            link.download = 'mockup-barcode.png';
+            link.click();
+        } catch (error) {
+            alert('Gagal menyimpan gambar mockup, coba lagi ya sayang.');
+        }
+    });
+</script>
+
+
+</body>
+
+</html>
